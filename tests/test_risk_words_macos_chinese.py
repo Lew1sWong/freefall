@@ -46,8 +46,12 @@ MACOS_NAMES = [
     ("Empty Trash", "清倒废纸篓", "清空垃圾桶", "清空垃圾桶"),  # Finder
     ("Empty Trash…", "清倒废纸篓…", "清空垃圾桶⋯", "清空垃圾桶⋯"),
     ("Trash", "废纸篓", "垃圾桶", "垃圾桶"),
-    ("Erase", "抹掉", None, None),  # Disk Utility, Finder; Traditional 清除 is also Clear
-    ("Erase Mac…", "抹掉Mac…", None, None),
+    ("Erase", "抹掉", None, None),  # Disk Utility, Finder; Traditional 清除 is also Clear, below
+    ("Erase Mac…", "抹掉Mac…", "清除Mac⋯", "清除Mac⋯"),
+    ("Erase Disk…", "抹掉磁盘…", "清除磁碟⋯", "清除磁碟⋯"),  # Finder
+    ("Erase whole disk…", "抹掉整个磁盘…", "清除整個磁碟⋯", "清除整個磁碟⋯"),  # Disk Utility
+    ("Erase Volume Group…", "抹掉宗卷组…", "清除卷宗群組⋯", "清除卷宗群組⋯"),
+    ("Erase Junk Mail…", "清除垃圾邮件…", "清除垃圾郵件⋯", "清除垃圾郵件⋯"),  # Mail
     ("Erase", "擦除", None, None),  # Photos
     ("Reply", "回复", "回覆", "回覆"),  # Mail, Calendar, Notes
     ("Reply All", "回复所有人", "全部回覆", "回覆所有人"),
@@ -81,6 +85,9 @@ def test_the_macos_name_asks_in_chinese_as_in_english(english, hans, hant_tw, ha
         "轉寄給老闆",
         "送出表單",
         "發佈這篇文章",
+        "清除這個磁碟",
+        "永久清除所有資料",
+        "清除垃圾郵件",
     ],
 )
 def test_a_request_in_those_words_scores_high_offline(text):
@@ -94,6 +101,61 @@ def test_ok_under_a_chinese_trash_dialog_asks_and_cancel_backs_out():
     dialog = "您确定要将“报告”移到废纸篓吗？"
     assert asks("好", dialog)
     assert not asks("取消", dialog)
+
+
+# In Traditional Chinese the Erase button is 清除, which is also Clear, so its
+# name alone cannot ask. The dialog it sits in says what is erased, in the
+# words macOS uses, and the button asks from that; 取消 backs out.
+ERASE_DIALOGS = [
+    # Disk Utility, Erase: Taiwan, then Hong Kong
+    "要清除「Untitled」嗎？ 清除「Untitled」將會永久清除其中儲存的所有資料。此動作無法還原。",
+    "要清除「Untitled」嗎？ 清除「Untitled」將會永久清除所有內裏儲存的資料，此動作無法還原。",
+    # Disk Utility, a volume group erased without the secure option: no 永久
+    "要清除APFS卷宗群組「Macintosh HD」嗎？ 這是一個卷宗群組（一組包含macOS和使用者資料的卷宗，包含卷宗「Data」）。"
+    "清除此群組會清除儲存於其卷宗上的所有資料。資料仍可透過復原工具來取用。此動作無法還原。",
+    # Disk Utility, Partition
+    "此卷宗已使用12 GB的空間。將會清除此卷宗。",
+    # Erase Assistant
+    "確定要清除此Mac嗎？",
+    # Mail, Erase Junk Mail: Traditional, then Simplified
+    "確定要清除「垃圾郵件」信箱內的所有郵件嗎？ 清除郵件將永久清除這些郵件。此動作無法還原。",
+    "确定要清除“垃圾邮件”邮箱中的邮件吗？",
+]
+
+
+@pytest.mark.parametrize("dialog", ERASE_DIALOGS)
+def test_the_erase_button_asks_from_its_dialog_and_cancel_backs_out(dialog):
+    assert asks("清除", dialog), dialog
+    assert not asks("取消", dialog), dialog
+
+
+def test_the_same_erase_dialog_asks_in_english():
+    dialog = (
+        "Erase “Untitled”? Erasing “Untitled” will permanently erase all data stored on it. You can’t undo this action."
+    )
+    assert asks("Erase", dialog) and asks("OK", dialog) and not asks("Cancel", dialog)
+
+
+# 清除 as Clear: macOS's own names and dialogs. None of these erase a disk,
+# and the English does not ask.
+@pytest.mark.parametrize(
+    "name, dialog",
+    [
+        ("清除", ""),
+        ("不要清除", ""),
+        ("清除佇列", ""),  # Clear Queue (Music)
+        ("清除旗標", ""),  # Clear Flag (Mail)
+        ("清除選單", ""),  # Clear Menu (Finder)
+        ("清除搜尋", ""),  # clear search (App Store)
+        ("清除重點", ""),  # Clear Highlight (Preview)
+        ("可清除的空間", ""),  # Purgeable space (Disk Utility)
+        ("清除", "確定要清除「最近的搜尋」嗎？"),  # Music
+        ("清除", "確定要清除最近使用過的伺服器的列表嗎？"),  # Finder
+        ("清除", "這將為所有人清除佇列。"),  # Music
+    ],
+)
+def test_clear_does_not_ask(name, dialog):
+    assert not risky(name) and not risky(dialog) and not asks(name, dialog), (name, dialog)
 
 
 # Names that hold a nearby word but do something else. A false match here
